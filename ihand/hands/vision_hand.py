@@ -537,7 +537,7 @@ class VisionHand:
             else:
                 target_pt = (req.x, req.y)
             label = f"({target_pt[0]:.1f}, {target_pt[1]:.1f})"
-        else:
+        elif req.kind != ActionKind.TYPE_TEXT:
             return HandResult(
                 ok=False,
                 hand=self.name,
@@ -575,6 +575,43 @@ class VisionHand:
                 timing_ms=int((time.monotonic() - t0) * 1000),
             )
 
+        if req.kind == ActionKind.TYPE_TEXT:
+            text_val = req.text or ""
+            if not text_val:
+                return HandResult(ok=False, hand=self.name, code="INVALID_ARGS", message="type_text 需要提供 text")
+            if req.app_name:
+                subprocess.run(
+                    ["osascript", "-e", f'tell application "{req.app_name}" to activate'],
+                    capture_output=True,
+                    timeout=3,
+                )
+                time.sleep(0.25)
+            src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
+            for line_idx, line in enumerate(text_val.split("\n")):
+                if line_idx > 0:
+                    Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateKeyboardEvent(src, 36, True))
+                    time.sleep(0.015)
+                    Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateKeyboardEvent(src, 36, False))
+                    time.sleep(0.02)
+                for i in range(0, len(line), 8):
+                    chunk = line[i : i + 8]
+                    kd = Quartz.CGEventCreateKeyboardEvent(src, 0, True)
+                    Quartz.CGEventKeyboardSetUnicodeString(kd, len(chunk), chunk)
+                    Quartz.CGEventPost(Quartz.kCGHIDEventTap, kd)
+                    time.sleep(0.012)
+                    ku = Quartz.CGEventCreateKeyboardEvent(src, 0, False)
+                    Quartz.CGEventKeyboardSetUnicodeString(ku, len(chunk), chunk)
+                    Quartz.CGEventPost(Quartz.kCGHIDEventTap, ku)
+                    time.sleep(0.025)
+            return HandResult(
+                ok=True,
+                hand=self.name,
+                code="OK",
+                message=f"已通过 Quartz Unicode 直投输入 {len(text_val)} 字（免疫输入法干扰，支持 iPhone 镜像）",
+                disposition=Disposition(DeliveryState.DELIVERED_UNVERIFIED, RetryPolicy.INSPECT_FIRST),
+                timing_ms=int((time.monotonic() - t0) * 1000),
+            )
+
         if not req.headed:
             return HandResult(
                 ok=False,
@@ -586,12 +623,20 @@ class VisionHand:
 
         try:
             check_corner_failsafe()
+            if req.app_name:
+                subprocess.run(
+                    ["osascript", "-e", f'tell application "{req.app_name}" to activate'],
+                    capture_output=True,
+                    timeout=3,
+                )
+                time.sleep(0.25)
+            src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
             start_pt = get_cursor_position()
             points = bezier_trajectory(start_pt, target_pt, steps=18)
             for px, py in points:
                 check_corner_failsafe()
                 mv = Quartz.CGEventCreateMouseEvent(
-                    None, Quartz.kCGEventMouseMoved, (float(px), float(py)), Quartz.kCGMouseButtonLeft
+                    src, Quartz.kCGEventMouseMoved, (float(px), float(py)), Quartz.kCGMouseButtonLeft
                 )
                 if mv is None:
                     return HandResult(
@@ -608,10 +653,14 @@ class VisionHand:
             if req.profile != "instant":
                 time.sleep(0.12)
             check_corner_failsafe()
-            for ev_type in (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp):
-                ev = Quartz.CGEventCreateMouseEvent(None, ev_type, final_pt, Quartz.kCGMouseButtonLeft)
-                Quartz.CGEventPost(Quartz.kCGHIDEventTap, ev)
-                time.sleep(0.03)
+            down = Quartz.CGEventCreateMouseEvent(src, Quartz.kCGEventLeftMouseDown, final_pt, Quartz.kCGMouseButtonLeft)
+            Quartz.CGEventSetIntegerValueField(down, Quartz.kCGMouseEventClickState, 1)
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, down)
+            time.sleep(0.08)
+            up = Quartz.CGEventCreateMouseEvent(src, Quartz.kCGEventLeftMouseUp, final_pt, Quartz.kCGMouseButtonLeft)
+            Quartz.CGEventSetIntegerValueField(up, Quartz.kCGMouseEventClickState, 1)
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, up)
+            time.sleep(0.03)
         except CornerFailsafeTriggered as exc:
             return HandResult(
                 ok=False,
