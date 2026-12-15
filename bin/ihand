@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve symlinks (e.g. ~/.local/bin/ihand -> /path/to/repo/bin/ihand) so ROOT_DIR is ALWAYS the true repo root!
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "${SOURCE}" ]; do
+  DIR="$(cd -P "$(dirname -- "${SOURCE}")" && pwd)"
+  SOURCE="$(readlink "${SOURCE}")"
+  [[ "${SOURCE}" != /* ]] && SOURCE="${DIR}/${SOURCE}"
+done
+SCRIPT_DIR="$(cd -P "$(dirname -- "${SOURCE}")" && pwd)"
+ROOT_DIR="$(cd -P "${SCRIPT_DIR}/.." && pwd)"
+
+export PYTHONPATH="${ROOT_DIR}${PYTHONPATH:+:$PYTHONPATH}"
+
+# Portable Python resolution: IHAND_PYTHON -> project .venv -> Python.framework -> Homebrew -> system python3
+if [ -n "${IHAND_PYTHON:-}" ] && [ -x "${IHAND_PYTHON}" ]; then
+  PY="${IHAND_PYTHON}"
+elif [ -x "${ROOT_DIR}/.venv/bin/python3" ]; then
+  PY="${ROOT_DIR}/.venv/bin/python3"
+elif [ -x "/Library/Frameworks/Python.framework/Versions/3.14/bin/python3" ]; then
+  PY="/Library/Frameworks/Python.framework/Versions/3.14/bin/python3"
+elif [ -x "/opt/homebrew/bin/python3" ]; then
+  PY="/opt/homebrew/bin/python3"
+else
+  PY="$(command -v python3)"
+fi
+
+exec "${PY}" -m ihand "$@"

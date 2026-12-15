@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>无形之手 Pro v5.4 · 总线控制台与安全护盾</title>
+<link rel="icon" type="image/png" href="/icon.png">
+<style>
+  :root {
+    --canvas-l0: #08090c;
+    --well-l1: rgba(255, 255, 255, 0.034);
+    --surface-l2: rgba(255, 255, 255, 0.058);
+    --surface-l2-hover: rgba(255, 255, 255, 0.098);
+    --ink-primary: #f7f8fa;
+    --ink-secondary: rgba(255, 255, 255, 0.64);
+    --ink-tertiary: rgba(255, 255, 255, 0.38);
+    --hairline: rgba(255, 255, 255, 0.074);
+    --cyan: #38c7f7;
+    --emerald: #34d399;
+    --amber: #f5a829;
+    --rose: #f2455e;
+  }
+  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+    background:
+      radial-gradient(640px 260px at 18% 0%, rgba(56, 199, 247, 0.055), transparent 70%),
+      var(--canvas-l0);
+    color: var(--ink-primary);
+    line-height: 1.5;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--hairline);
+    background: rgba(8, 9, 12, 0.86);
+    backdrop-filter: blur(20px);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .brand img { width: 30px; height: 30px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.16); flex-shrink: 0; }
+  .pill {
+    display: inline-block;
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px;
+    background: var(--surface-l2); color: var(--ink-secondary); border: 1px solid var(--hairline);
+    white-space: nowrap;
+  }
+  .pill.ok { background: rgba(52, 211, 153, 0.12); color: var(--emerald); border-color: rgba(52, 211, 153, 0.35); }
+  .pill.danger { background: rgba(242, 69, 94, 0.14); color: var(--rose); border-color: rgba(242, 69, 94, 0.40); }
+  .pill.warn { background: rgba(245, 168, 41, 0.13); color: var(--amber); border-color: rgba(245, 168, 41, 0.36); }
+
+  main { max-width: 1200px; margin: 20px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) {
+    header { position: static; flex-wrap: wrap; padding: 12px 16px; }
+    main { padding: 0 14px; margin: 14px auto; }
+  }
+  .full { grid-column: 1 / -1; }
+  .card {
+    background: var(--well-l1);
+    border: 1px solid var(--hairline);
+    border-radius: 15px;
+    padding: 16px 18px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    min-width: 0;
+  }
+  .card h2 {
+    font-size: 13px; font-weight: 600; letter-spacing: 0.2px;
+    margin: 0 0 12px 0; color: var(--ink-secondary);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  button, a.btn-link {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-size: 12px; min-height: 30px; padding: 5px 11px; border-radius: 7px;
+    border: 1px solid rgba(255,255,255,0.10);
+    background: var(--surface-l2); color: var(--ink-primary);
+    cursor: pointer; font-weight: 500; text-decoration: none;
+    white-space: nowrap; flex-shrink: 0;
+    transition: all 0.14s ease;
+  }
+  button:hover, a.btn-link:hover { background: var(--surface-l2-hover); border-color: rgba(255,255,255,0.18); }
+  button:active, a.btn-link:active { transform: scale(0.96); }
+  button.primary { background: rgba(56, 199, 247, 0.14); border-color: rgba(56, 199, 247, 0.38); color: var(--cyan); }
+  button.ok { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.38); color: var(--emerald); }
+  button.danger { background: rgba(242, 69, 94, 0.13); border-color: rgba(242, 69, 94, 0.38); color: var(--rose); font-weight: 600; }
+
+  input, select {
+    background: rgba(0, 0, 0, 0.42); color: var(--ink-primary);
+    border: 1px solid var(--hairline); border-radius: 7px;
+    min-height: 30px; padding: 4px 10px; font-size: 12.5px; outline: none; max-width: 100%;
+  }
+  input:focus, select:focus { border-color: rgba(56, 199, 247, 0.48); }
+  .row { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  .hand-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.045); font-size: 12.5px;
+  }
+  .hand-item:last-child { border-bottom: none; }
+  .muted { color: var(--ink-tertiary); font-size: 11.5px; }
+  pre {
+    background: rgba(0, 0, 0, 0.46); border: 1px solid var(--hairline);
+    border-radius: 9px; padding: 12px; font-size: 11.5px;
+    max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 8px 0 0 0;
+    color: var(--ink-primary);
+  }
+  .apr-card {
+    border: 1px solid rgba(245, 168, 41, 0.35);
+    background: rgba(245, 168, 41, 0.06);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 8px;
+  }
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; left: auto; max-width: calc(100vw - 40px);
+    padding: 10px 15px; border-radius: 10px;
+    background: rgba(14, 18, 26, 0.95);
+    border: 1px solid rgba(56, 199, 247, 0.38);
+    color: var(--ink-primary); font-size: 12.5px;
+    opacity: 0; transform: translateY(8px); pointer-events: none; transition: all 0.18s ease;
+    z-index: 50;
+  }
+  .toast.warn { border-color: rgba(245, 168, 41, 0.55); color: var(--amber); }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="/icon.png" alt="Invisible Hand Pro" onerror="this.style.display='none'">
+    <div>
+      <div style="font-size:15px;font-weight:600;letter-spacing:-0.2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span>无形之手 Pro · 守护总线控制台</span>
+        <span id="daemonBadge" class="pill mono">连接中</span>
+      </div>
+      <div class="muted mono">PHANTOM OS · v5.4 · 7-LAYER EXECUTION BUS &amp; SECURITY SHIELD</div>
+    </div>
+  </div>
+  <div class="row" style="margin:0">
+    <a class="btn-link" href="/replay">飞行记录与时光机</a>
+    <button type="button" onclick="openPerm('accessibility')">辅助功能授权</button>
+    <button type="button" onclick="openPerm('screen')">屏幕录制授权</button>
+    <button type="button" onclick="resetBudget()">计步归零</button>
+    <button type="button" id="panicBtn" class="danger" onclick="togglePanic()">急停锁定</button>
+  </div>
+</header>
+
+<main>
+  <section class="card full" id="approvalsSection">
+    <h2>
+      <span>L2 / L3 关键动作人工裁决闸门（10 分钟未决自动拦截）</span>
+      <button type="button" onclick="refreshAll()">刷新状态</button>
+    </h2>
+    <div id="approvalsList" class="muted">暂无挂起审批项</div>
+  </section>
+
+  <section class="card">
+    <h2>多维执行手总线状态与预算护盾</h2>
+    <div id="handsList"></div>
+    <div id="budgetInfo" class="muted mono" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>语义快照在线探测台</h2>
+    <div class="row">
+      <select id="snapTarget" aria-label="语义快照路由通道">
+        <option value="auto">auto · 智能路由</option>
+        <option value="native">native · AX 语义手</option>
+        <option value="menu">menu · 原生菜单栏</option>
+        <option value="web">web · 浏览器 CDP/JXA</option>
+        <option value="vision">vision · 离线视觉 OCR</option>
+      </select>
+      <input id="snapApp" type="text" aria-label="目标应用名称" placeholder="应用名，如 Finder / Safari / Notes" value="Finder" style="flex:1;min-width:120px">
+      <label class="muted" style="display:inline-flex;align-items:center;gap:4px"><input id="snapSkel" type="checkbox" style="min-height:auto"> 骨架</label>
+      <button type="button" class="primary" onclick="takeSnapshot()">采集快照</button>
+    </div>
+    <pre id="snapOut" class="mono">点击「采集快照」检视目标应用的 @s...:e... 结构化节点引用</pre>
+  </section>
+
+  <section class="card full">
+    <h2>本地不可篡改审计流 (~/.invisible-hand/audit.ndjson)</h2>
+    <pre id="auditOut" class="mono">读取中...</pre>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+let panicLocked = false;
+let toastTimer = null;
+
+function showToast(msg, isWarn = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (isWarn ? ' warn' : '');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    headers: {'Content-Type': 'application/json'},
+    ...opts
+  });
+  let data = {};
+  try { data = await r.json(); } catch (_) {}
+  if (!r.ok) {
+    const err = new Error(data.detail || ('HTTP ' + r.status));
+    err.status = r.status;
+    throw err;
+  }
+  return data;
+}
+
+async function refreshAll() {
+  const badge = document.getElementById('daemonBadge');
+  try {
+    const [st, aprs, aud] = await Promise.all([
+      api('/api/status'),
+      api('/api/approvals'),
+      api('/api/audit?limit=30')
+    ]);
+    panicLocked = Boolean(st.panic_locked);
+    badge.textContent = panicLocked ? 'PANIC LOCKED' : `PID ${st.daemon_pid} · v${st.version || '5.4.0'}`;
+    badge.className = 'pill mono ' + (panicLocked ? 'danger' : 'ok');
+    const pBtn = document.getElementById('panicBtn');
+    pBtn.textContent = panicLocked ? '恢复总线运行' : '急停锁定';
+    pBtn.className = panicLocked ? 'ok' : 'danger';
+
+    const hl = document.getElementById('handsList');
+    hl.innerHTML = Object.entries(st.hands || {}).map(([name, info]) => `
+      <div class="hand-item">
+        <div style="min-width:0"><strong class="mono">${name}</strong><div class="muted">${info.detail}</div></div>
+        <span class="pill ${info.available ? 'ok' : 'warn'}">${info.available ? '在线' : '待授权'}</span>
+      </div>
+    `).join('');
+    const b = st.budget || {};
+    document.getElementById('budgetInfo').textContent =
+      `动作预算 · ${String(b.steps_used || 0).padStart(2,'0')} / ${b.max_steps || 60} 步   ｜   对外外发配额 · ${b.external_sends_used || 0} / 1 次`;
+
+    const list = aprs.approvals || [];
+    const pending = list.filter(x => x.status === 'pending');
+    const al = document.getElementById('approvalsList');
+    if (!pending.length) {
+      al.innerHTML = '<span class="muted">当前无挂起的 L2/L3 动作。所有删除、付款、外发消息及跨源敏感导出均在此实时拦截。</span>';
+    } else {
+      al.innerHTML = pending.map(item => `
+        <div class="apr-card">
+          <div class="row" style="justify-content:space-between">
+            <div><span class="pill warn mono">${item.level}</span> <strong class="mono" style="margin-left:6px">${item.action_summary}</strong></div>
+            <span class="muted mono">单号 ${item.approval_id} · 剩余 ${item.remaining_seconds}s</span>
+          </div>
+          <div class="muted" style="margin-bottom:10px">拦截原因：${item.reason} ｜ 请求方：${item.agent_id}</div>
+          <div class="row" style="margin:0">
+            <button type="button" class="ok" onclick="decide('${item.approval_id}', true)">批准放行</button>
+            <button type="button" class="danger" onclick="decide('${item.approval_id}', false)">拒绝拦截</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('auditOut').textContent =
+      (aud.audit || []).map(x => JSON.stringify(x)).join('\n') || '暂无审计记录';
+  } catch (e) {
+    if (e && e.status === 401) {
+      badge.textContent = '鉴权失效 (401)';
+      badge.className = 'pill mono warn';
+    } else {
+      badge.textContent = '离线';
+      badge.className = 'pill mono danger';
+    }
+  }
+}
+
+async function decide(id, approve) {
+  try {
+    const res = await api(`/api/approvals/${id}/decide`, {method: 'POST', body: JSON.stringify({approve})});
+    const finalStatus = (res.approval && res.approval.status) || res.final_status || '';
+    const changed = res.changed !== false;
+    const statusMap = {approved: '已批准', rejected: '已拒绝', expired: '已过期', pending: '待审批'};
+    if (!changed) {
+      showToast(res.message || `该审批单此前已处于「${statusMap[finalStatus] || finalStatus}」状态，未重复变更`, true);
+    } else if (finalStatus === 'approved') {
+      showToast(res.message || `已放行审批单 ${id}`);
+    } else {
+      showToast(res.message || `已拒绝拦截审批单 ${id}`);
+    }
+  } catch (e) {
+    showToast(`审批操作失败：${e.message || '网络异常'}`, true);
+  }
+  refreshAll();
+}
+
+async function togglePanic() {
+  try {
+    await api('/api/panic', {method: 'POST', body: JSON.stringify({locked: !panicLocked})});
+    showToast(!panicLocked ? '已进入全局急停保护' : '已解除急停保护');
+  } catch (e) {
+    showToast(`操作失败：${e.message}`, true);
+  }
+  refreshAll();
+}
+
+async function resetBudget() {
+  try {
+    await api('/api/budget/reset', {method: 'POST'});
+    showToast('动作步数护盾已归零');
+  } catch (e) {
+    showToast(`重置失败：${e.message}`, true);
+  }
+  refreshAll();
+}
+
+async function openPerm(pane) {
+  try { await api(`/api/permissions/open?pane=${pane}`, {method: 'POST'}); } catch (_) {}
+}
+
+async function takeSnapshot() {
+  const out = document.getElementById('snapOut');
+  out.textContent = '正在采集语义快照...';
+  try {
+    const res = await api('/api/snapshot', {
+      method: 'POST',
+      body: JSON.stringify({
+        target: document.getElementById('snapTarget').value,
+        app_name: document.getElementById('snapApp').value,
+        skeleton: document.getElementById('snapSkel').checked
+      })
+    });
+    if (res.snapshot) {
+      out.textContent =
+        `[${res.hand}] snapshot=${res.snapshot.snapshot_id} · 共 ${res.snapshot.element_count} 节点\n` +
+        (res.needs_human ? `提示: ${res.needs_human}\n` : '') +
+        (res.snapshot.notes || []).join('\n') + '\n---\n' +
+        (res.snapshot.compact_text || '(空)');
+    } else {
+      out.textContent = JSON.stringify(res, null, 2);
+    }
+  } catch (e) {
+    out.textContent = `快照采集失败：${e.message}`;
+  }
+  refreshAll();
+}
+
+refreshAll();
+setInterval(refreshAll, 3000);
+</script>
+</body>
+</html>

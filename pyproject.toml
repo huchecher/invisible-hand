@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "invisible-hand"
+version = "5.4.0"
+description = "Stop letting AI hijack your cursor — a local-first 7-layer macOS Computer-Use Engine for AI agents (Intent + AX + CDP/ShadowWeb + Vision SoM + APFS TimeMachine + Memory)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.100",
+    "uvicorn>=0.23",
+    "pydantic>=2.0",
+    "Pillow>=10.0",
+    "pyobjc>=10.0; sys_platform == 'darwin'",
+]
+
+[project.urls]
+Homepage = "https://github.com/huchecher/invisible-hand"
+Repository = "https://github.com/huchecher/invisible-hand"
+Issues = "https://github.com/huchecher/invisible-hand/issues"
+
+[project.scripts]
+ihand = "ihand.cli:main"

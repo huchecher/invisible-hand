@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  syntax-and-protocol:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install fastapi uvicorn pydantic httpx Pillow \
+            pyobjc-core pyobjc-framework-Cocoa pyobjc-framework-Quartz \
+            pyobjc-framework-ApplicationServices pyobjc-framework-Vision
+      - name: Compile check all Python modules
+        run: python -m compileall -q ihand tests scripts
+      - name: Verify SwiftUI sources typecheck
+        run: |
+          swiftc -typecheck ui/InvisibleHandConsole.swift -framework SwiftUI -framework AppKit -framework Carbon -framework Combine
+          swiftc -typecheck ui/InvisibleHandInstaller.swift -framework SwiftUI -framework AppKit

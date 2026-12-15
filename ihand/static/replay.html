@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>无形之手 Pro v5.4 · 黑匣子飞行记录回放与时光机剧场</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <style>
+    :root {
+      --canvas-l0: #08090c;
+      --well-l1: rgba(255, 255, 255, 0.034);
+      --surface-l2: rgba(255, 255, 255, 0.058);
+      --surface-l2-hover: rgba(255, 255, 255, 0.098);
+      --ink-primary: #f7f8fa;
+      --ink-secondary: rgba(255, 255, 255, 0.64);
+      --ink-tertiary: rgba(255, 255, 255, 0.38);
+      --hairline: rgba(255, 255, 255, 0.074);
+      --cyan: #38c7f7;
+      --indigo: #8570f5;
+      --emerald: #34d399;
+      --amber: #f5a829;
+      --rose: #f2455e;
+    }
+    * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(600px 280px at 14% 0%, rgba(56, 199, 247, 0.06), transparent 70%),
+        radial-gradient(540px 260px at 86% 0%, rgba(133, 112, 245, 0.05), transparent 70%),
+        var(--canvas-l0);
+      color: var(--ink-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      min-height: 100vh;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 28px;
+      border-bottom: 1px solid var(--hairline);
+      background: rgba(8, 9, 12, 0.84);
+      backdrop-filter: blur(20px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .emblem {
+      width: 36px; height: 36px; border-radius: 9px; flex-shrink: 0;
+      background: var(--surface-l2);
+      border: 1px solid rgba(255,255,255,0.16);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .emblem img { width: 32px; height: 32px; border-radius: 7px; }
+    .pro-pill {
+      display: inline-block;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+      padding: 1px 6px; border-radius: 99px;
+      background: rgba(56, 199, 247, 0.14);
+      border: 1px solid rgba(56, 199, 247, 0.38);
+      color: var(--cyan);
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .subtitle { font-size: 11px; color: var(--ink-tertiary); margin-top: 2px; letter-spacing: 0.2px; }
+    .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 32px; padding: 6px 12px; border-radius: 8px;
+      background: var(--surface-l2);
+      border: 1px solid rgba(255,255,255,0.10);
+      color: var(--ink-primary);
+      font-size: 12px; font-weight: 500; line-height: 1.25;
+      white-space: nowrap; flex-shrink: 0;
+      cursor: pointer; text-decoration: none;
+      transition: background 0.14s ease, transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.14s ease;
+    }
+    .btn:hover { background: var(--surface-l2-hover); border-color: rgba(255,255,255,0.18); }
+    .btn:active { transform: scale(0.96); }
+    .btn:focus-visible, .session-item:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .btn-amber {
+      background: rgba(245, 168, 41, 0.12);
+      border-color: rgba(245, 168, 41, 0.36);
+      color: var(--amber);
+    }
+    .btn-amber:hover { background: rgba(245, 168, 41, 0.18); border-color: rgba(245, 168, 41, 0.50); }
+    .btn-cyan {
+      background: rgba(56, 199, 247, 0.13);
+      border-color: rgba(56, 199, 247, 0.38);
+      color: var(--cyan);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 290px 1fr 330px;
+      gap: 16px;
+      padding: 22px 28px;
+      max-width: 1580px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+    @media (max-width: 680px) {
+      header { position: static; flex-wrap: wrap; padding: 12px 14px; }
+      .layout { padding: 14px; gap: 12px; }
+      .viewport { min-height: 260px !important; }
+    }
+
+    .vessel {
+      background: var(--well-l1);
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid var(--hairline);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+      min-width: 0;
+    }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.5px; font-weight: 600; letter-spacing: 0.3px;
+      color: var(--ink-secondary);
+      margin: 0 0 12px 0;
+    }
+    .session-item {
+      display: block; width: 100%; text-align: left; font: inherit; color: inherit;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.024);
+      border: 1px solid transparent;
+      transition: all 0.14s ease;
+    }
+    .session-item:hover { background: var(--surface-l2); border-color: rgba(255,255,255,0.08); }
+    .session-item.active {
+      background: rgba(56, 199, 247, 0.09);
+      border-color: rgba(56, 199, 247, 0.36);
+    }
+    .stage { display: flex; flex-direction: column; gap: 12px; }
+    .viewport {
+      background: #040508;
+      border-radius: 11px;
+      min-height: 440px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+      border: 1px solid var(--hairline);
+      position: relative;
+    }
+    .viewport img { max-width: 100%; max-height: 540px; border-radius: 6px; }
+    .semantic-placeholder {
+      text-align: center;
+      padding: 28px 20px;
+    }
+    .semantic-pill {
+      display: inline-block;
+      padding: 4px 10px; border-radius: 99px;
+      background: rgba(56, 199, 247, 0.11);
+      border: 1px solid rgba(56, 199, 247, 0.28);
+      color: var(--cyan); font-size: 11px; font-weight: 600;
+      margin-bottom: 8px;
+    }
+    .scrubber-bar {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid var(--hairline);
+      padding: 10px 14px; border-radius: 11px;
+    }
+    input[type=range] { flex: 1; accent-color: var(--cyan); cursor: pointer; height: 4px; min-width: 80px; }
+    .meta-box {
+      font-size: 12px;
+      background: rgba(0, 0, 0, 0.38);
+      border: 1px solid var(--hairline);
+      padding: 12px 14px; border-radius: 10px;
+      color: var(--ink-primary);
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .undo-row {
+      width: 100%; text-align: left; justify-content: space-between;
+      padding: 8px 11px; margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; max-width: calc(100vw - 40px);
+      padding: 10px 15px; border-radius: 10px;
+      background: rgba(14, 18, 26, 0.95);
+      border: 1px solid rgba(56, 199, 247, 0.38);
+      color: var(--ink-primary); font-size: 12.5px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+      opacity: 0; transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.18s ease;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="emblem"><img src="/icon.png" alt="logo" /></div>
+      <div>
+        <div style="font-weight:600;font-size:15px;letter-spacing:-0.2px">
+          无形之手 <span class="pro-pill mono">PRO · v5.4</span>
+        </div>
+        <div class="subtitle mono">FLIGHT RECORDER &amp; APFS TIMEMACHINE · 过程逐帧核查与零拷贝回滚</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-amber" onclick="undoLatest()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+        <span>回滚最近修改</span>
+      </button>
+      <a class="btn" href="/">主控台</a>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="vessel">
+      <div class="section-head">
+        <span>历史任务录像卷</span>
+        <span id="sessionCount" class="mono" style="color:var(--ink-tertiary)">0</span>
+      </div>
+      <div id="sessionList" role="group" aria-label="录像卷会话列表" style="font-size:12px;color:var(--ink-tertiary)">正在读取...</div>
+    </div>
+
+    <div class="vessel stage">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div id="stageTitle" style="font-size:13px;font-weight:600">选择左侧录像卷回放每一步动作</div>
+        <div id="stepCounter" class="mono" style="font-size:12px;color:var(--ink-tertiary)">00 / 00</div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="semantic-placeholder">
+          <div style="font-size:12.5px;color:var(--ink-tertiary)">暂无关键帧画面 · 智能体执行动作时按 CGWindowID 静默录制</div>
+        </div>
+      </div>
+      <div class="scrubber-bar">
+        <button type="button" class="btn btn-cyan" id="playBtn" onclick="togglePlay()">播放</button>
+        <input type="range" id="scrubber" aria-label="回放步骤时间轴滑杆" min="0" max="0" value="0" oninput="renderStep(parseInt(this.value))" />
+      </div>
+      <div class="meta-box mono" id="stepDetail">等待选择步骤...</div>
+    </div>
+
+    <div class="vessel">
+      <div class="section-head">
+        <span>时光机可回滚检查点</span>
+        <span class="mono" style="color:var(--ink-tertiary)">APFS / AX</span>
+      </div>
+      <div id="undoList" style="font-size:12px;color:var(--ink-tertiary)">正在读取...</div>
+
+      <div class="section-head" style="margin-top:20px">
+        <span>透明隐私与免疫账本</span>
+        <span class="mono" style="color:var(--emerald)">LOCAL ONLY</span>
+      </div>
+      <div id="privacyBox" class="meta-box mono">正在读取...</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    let currentSession = null;
+    let playTimer = null;
+    let sessionReqSeq = 0;
+    let activeSessionId = '';
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    async function api(path, opts = {}) {
+      const r = await fetch(path, opts);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    }
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function stopPlaybackIfRunning() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+        document.getElementById('playBtn').textContent = '播放';
+      }
+    }
+
+    function renderEmptySessionState(msg) {
+      document.getElementById('stepCounter').textContent = '00 / 00';
+      const scrub = document.getElementById('scrubber');
+      scrub.max = 0;
+      scrub.value = 0;
+      document.getElementById('viewport').innerHTML = `
+        <div class="semantic-placeholder">
+          <div style="font-size:12.5px;color:var(--ink-tertiary)">${msg}</div>
+        </div>`;
+      document.getElementById('stepDetail').textContent = msg;
+    }
+
+    async function loadAll() {
+      try {
+        const sData = await api('/api/replays');
+        const listEl = document.getElementById('sessionList');
+        const sessions = sData.sessions || [];
+        document.getElementById('sessionCount').textContent = String(sessions.length);
+        if (!sessions.length) {
+          listEl.innerHTML = '<div style="padding:8px 0">尚无录像记录。智能体执行任务后自动沉淀于此。</div>';
+          currentSession = null;
+          activeSessionId = '';
+          renderEmptySessionState('暂无关键帧画面 · 智能体执行动作时按 CGWindowID 静默录制');
+        } else {
+          listEl.innerHTML = sessions.map((s, idx) => `
+            <button type="button" aria-pressed="${idx===0?'true':'false'}" data-session-id="${s.session_id}" class="session-item ${idx===0?'active':''}" onclick="openSession('${s.session_id}', this)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <span style="font-weight:600;font-size:12.5px;color:var(--ink-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.primary_app || '桌面任务'}</span>
+                <span class="mono" style="font-size:11px;color:var(--cyan);flex-shrink:0">${s.step_count} 步</span>
+              </div>
+              <div class="mono" style="font-size:11px;color:var(--ink-tertiary);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.started_at} · ${s.agent_id}</div>
+            </button>
+          `).join('');
+          await openSession(sessions[0].session_id, listEl.querySelector('.session-item'));
+        }
+
+        const uData = await api('/api/timemachine');
+        const uEl = document.getElementById('undoList');
+        const cps = (uData.checkpoints || []).filter(c => !c.undone);
+        uEl.innerHTML = cps.length ? cps.map(c => `
+          <button type="button" class="btn btn-amber undo-row" onclick="undoId('${c.checkpoint_id}')">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.summary}</span>
+            <span class="mono" style="font-size:10.5px;opacity:0.85">回滚</span>
+          </button>
+        `).join('') : '<div style="padding:6px 0">当前无待回滚检查点</div>';
+
+        const pData = await api('/api/privacy');
+        const apps = (pData.apps_observed_today || []).map(a => a === 'Screen' ? '桌面视觉层' : a);
+        document.getElementById('privacyBox').textContent =
+          `全本地离线引擎 · 已启用\n今日接触应用   · ${apps.join(' / ') || '暂无记录'}\n跨源防泄密监控 · ${(pData.active_taint_guards || []).length} 项活跃`;
+      } catch (e) {
+        showToast('读取回放数据失败：' + e.message);
+      }
+    }
+
+    async function openSession(sid, el) {
+      stopPlaybackIfRunning();
+      activeSessionId = sid;
+      const mySeq = ++sessionReqSeq;
+      const targetBtn = el || document.querySelector(`.session-item[data-session-id="${CSS.escape(sid)}"]`);
+      document.querySelectorAll('.session-item').forEach(n => {
+        const isSel = (n === targetBtn);
+        n.classList.toggle('active', isSel);
+        n.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+      });
+      try {
+        const r = await fetch(`/api/replays/${encodeURIComponent(sid)}`);
+        if (mySeq !== sessionReqSeq || activeSessionId !== sid) return;
+        if (r.status === 404) {
+          currentSession = null;
+          document.getElementById('stageTitle').textContent = `录像卷已清理 · 会话 ${sid}`;
+          renderEmptySessionState('该录像卷已被归档清理或不存在 (HTTP 404)，请刷新列表选择其它录像卷');
+          showToast('该录像卷已被清理或不存在 (404)');
+          return;
+        }
+        if (!r.ok) {
+          throw new Error('HTTP ' + r.status);
+        }
+        const res = await r.json();
+        if (mySeq !== sessionReqSeq || activeSessionId !== sid) return;
+        currentSession = res.session;
+        const steps = (currentSession && currentSession.steps) || [];
+        document.getElementById('stageTitle').textContent = `${currentSession.primary_app || '桌面'} · 会话 ${currentSession.session_id}`;
+        if (!steps.length) {
+          renderEmptySessionState('该录像卷尚无已记录步骤');
+          return;
+        }
+        const scrub = document.getElementById('scrubber');
+        scrub.max = Math.max(0, steps.length - 1);
+        scrub.value = Math.max(0, steps.length - 1);
+        renderStep(parseInt(scrub.value));
+      } catch (err) {
+        if (mySeq !== sessionReqSeq || activeSessionId !== sid) return;
+        currentSession = null;
+        const errMsg = (err && err.message) ? err.message : '网络异常';
+        document.getElementById('stageTitle').textContent = `加载失败 · 会话 ${sid}`;
+        renderEmptySessionState(`读取录像卷失败（${errMsg}），请点击右上角「刷新」重试`);
+        showToast('读取录像卷失败：' + errMsg);
+      }
+    }
+
+    function renderStep(idx) {
+      if (!currentSession || !currentSession.steps || !currentSession.steps.length) {
+        renderEmptySessionState('该录像卷尚无已记录步骤');
+        return;
+      }
+      const clamped = Math.max(0, Math.min(currentSession.steps.length - 1, idx || 0));
+      const st = currentSession.steps[clamped];
+      document.getElementById('stepCounter').innerHTML =
+        `<span style="color:var(--cyan)">${pad2(st.step)}</span> / ${pad2(currentSession.steps.length)} · ${st.ts}`;
+      const vp = document.getElementById('viewport');
+      if (st.frame) {
+        vp.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = `/api/replays/${currentSession.session_id}/frame/${encodeURIComponent(st.frame)}`;
+        img.alt = `第 ${st.step} 步关键帧`;
+        img.onerror = () => {
+          vp.innerHTML = `
+            <div class="semantic-placeholder">
+              <div class="semantic-pill mono" style="color:var(--amber);border-color:rgba(245,168,41,0.35);background:rgba(245,168,41,0.12)">KEYFRAME UNAVAILABLE</div>
+              <div style="font-size:12.5px;color:var(--ink-secondary)">关键帧图像不存在或已归档清理，下方保留完整动作审计信息</div>
+            </div>`;
+        };
+        vp.appendChild(img);
+      } else {
+        vp.innerHTML = `
+          <div class="semantic-placeholder">
+            <div class="semantic-pill mono">AX DIRECT · 零像素后台直驱</div>
+            <div class="mono" style="font-size:12.5px;color:var(--ink-primary)">${st.action}</div>
+            <div style="font-size:11.5px;color:var(--ink-tertiary);margin-top:6px">无需前台唤醒与屏幕重绘，光标零干扰完成</div>
+          </div>`;
+      }
+      document.getElementById('stepDetail').textContent =
+        `执行动作 · ${st.action}\n返回状态 · ${st.ok ? '成功闭环 (OK)' : '异常中断'}\n界面增量 · ${st.ui_diff || '无可见突变'}`;
+    }
+
+    function togglePlay() {
+      const btn = document.getElementById('playBtn');
+      if (playTimer) {
+        stopPlaybackIfRunning();
+        return;
+      }
+      if (!currentSession || !currentSession.steps || !currentSession.steps.length) return;
+      const scrub = document.getElementById('scrubber');
+      if (parseInt(scrub.value) >= currentSession.steps.length - 1) {
+        scrub.value = 0;
+        renderStep(0);
+      }
+      btn.textContent = '暂停';
+      playTimer = setInterval(() => {
+        let nxt = parseInt(scrub.value) + 1;
+        if (nxt >= currentSession.steps.length) {
+          stopPlaybackIfRunning();
+          return;
+        }
+        scrub.value = nxt;
+        renderStep(nxt);
+      }, 850);
+    }
+
+    async function undoLatest() {
+      try {
+        const r = await api('/api/timemachine/undo', {method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}'});
+        showToast(r.message || '已触发时光机回滚');
+      } catch (e) {
+        showToast('回滚失败：' + e.message);
+      }
+      loadAll();
+    }
+
+    async function undoId(cid) {
+      try {
+        const r = await api('/api/timemachine/undo', {method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({checkpoint_id: cid})});
+        showToast(r.message || '已回滚指定检查点');
+      } catch (e) {
+        showToast('回滚失败：' + e.message);
+      }
+      loadAll();
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
